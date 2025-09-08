@@ -1,6 +1,8 @@
 import torch
 from torch import nn
 from layers.DMSFTransformer import DMSFTransformer
+from layers.Other import FourierLayer, SparseDispatcher, series_decomp_multi
+from layers.Layer import Transformer_Layer
 
 class Network(nn.Module):
     def __init__(self, seq_len, pred_len, patch_len, stride, padding_patch, channel):
@@ -58,7 +60,7 @@ class Network(nn.Module):
         self.fc7 = nn.Linear(pred_len // 2, pred_len)
 
         # Streams Concatination
-        self.fc8 = nn.Linear(pred_len * 2, pred_len)
+        self.fc8 = nn.Linear(pred_len * 3, pred_len)
 
         # tri
         n_heads = 1
@@ -67,20 +69,128 @@ class Network(nn.Module):
                 n_heads = i
         self.transformer = DMSFTransformer(d_model=channel,n_heads=n_heads,seq_len=seq_len)
         self.proj_out = nn.Linear(seq_len, pred_len)
+        patch_size = []
+        for i in range(min(seq_len, 100), 1, -1):
+            if seq_len % i == 0 and len(patch_size) < 4:
+                patch_size.append(i)
+        assert (len(patch_size) == 4)
+        self.experts = nn.ModuleList()
+        for patch in patch_size:
+            patch_nums = int(seq_len / patch)
+            self.experts.append(Transformer_Layer(device='cuda', d_model=1, d_ff=32,
+                                      dynamic=False, num_nodes=channel, patch_nums=patch_nums,
+                                      patch_size=patch, factorized=True, layer_number=1, batch_norm=False))
+        self.up_proj = nn.Linear(1, 4)
+        self.seasonality_model = FourierLayer(pred_len=0, k=3)
+        self.trend_model = series_decomp_multi(kernel_size=[4, 8, 12])
+        self.w_noise = nn.Linear(seq_len, 4)
+        self.w_gate = nn.Linear(seq_len, 4)
+        self.start_linear = nn.Linear(in_features=channel, out_features=1)
+        self.softplus = nn.Softplus()
+        self.softmax = nn.Softmax(1)
+        #=================new_x===================
+        self.new_x_fc5 = nn.Linear(seq_len, pred_len * 4)
+        self.new_x_avgpool1 = nn.AvgPool1d(kernel_size=2)
+        self.new_x_ln1 = nn.LayerNorm(pred_len * 2)
+
+        self.new_x_fc6 = nn.Linear(pred_len * 2, pred_len)
+        self.new_x_avgpool2 = nn.AvgPool1d(kernel_size=2)
+        self.new_x_ln2 = nn.LayerNorm(pred_len // 2)
+
+        self.new_x_fc7 = nn.Linear(pred_len // 2, pred_len)
+
+        self.k = 4
+        
+    def cv_squared(self, x):
+        eps = 1e-10
+        if x.shape[0] == 1:
+            return torch.tensor([0], device=x.device, dtype=x.dtype)
+        return x.float().var() / (x.float().mean() ** 2 + eps)
+
+    def _gates_to_load(self, gates):
+        return (gates > 0).sum(0)
+
+    def _prob_in_top_k(self, clean_values, noisy_values, noise_stddev, noisy_top_values):
+        batch = clean_values.size(0)
+        m = noisy_top_values.size(1)
+        top_values_flat = noisy_top_values.flatten()
+
+        threshold_positions_if_in = torch.arange(batch, device=clean_values.device) * m + self.k
+        threshold_if_in = torch.unsqueeze(torch.gather(top_values_flat, 0, threshold_positions_if_in), 1)
+        is_in = torch.gt(noisy_values, threshold_if_in)
+        threshold_positions_if_out = threshold_positions_if_in - 1
+        threshold_if_out = torch.unsqueeze(torch.gather(top_values_flat, 0, threshold_positions_if_out), 1)
+        normal = Normal(self.mean, self.std)
+        prob_if_in = normal.cdf((clean_values - threshold_if_in) / noise_stddev)
+        prob_if_out = normal.cdf((clean_values - threshold_if_out) / noise_stddev)
+        prob = torch.where(is_in, prob_if_in, prob_if_out)
+        return prob
+
+    def seasonality_and_trend_decompose(self, x):
+        ans = []
+        for idx in range(x.shape[-1]):
+            tmpx = x[:, :, :, idx]
+            _, trend = self.trend_model(tmpx)
+            seasonality, _ = self.seasonality_model(tmpx)
+            ans.append((tmpx + seasonality + trend).unsqueeze(-1))
+        return torch.cat(ans,dim=-1).mean(dim=-1)
+
+    def noisy_top_k_gating(self, x, train, noise_epsilon=1e-2):
+        x = self.start_linear(x).squeeze(-1)
+
+        # clean_logits = x @ self.w_gate
+        clean_logits = self.w_gate(x)
+        if train:
+            # raw_noise_stddev = x @ self.w_noise
+            raw_noise_stddev = self.w_noise(x)
+            noise_stddev = ((self.softplus(raw_noise_stddev) + noise_epsilon))
+            noisy_logits = clean_logits + (torch.randn_like(clean_logits) * noise_stddev)
+            logits = noisy_logits
+        else:
+            logits = clean_logits
+        # calculate topk + 1 that will be needed for the noisy gates
+        top_logits, top_indices = logits.topk(min(self.k + 1, 4), dim=1)
+
+        top_k_logits = top_logits[:, :self.k]
+        top_k_indices = top_indices[:, :self.k]
+        top_k_gates = self.softmax(top_k_logits)
+
+        zeros = torch.zeros_like(logits, requires_grad=True)
+        gates = zeros.scatter(1, top_k_indices, top_k_gates)
+
+        if self.k < 4 and train:
+            load = (self._prob_in_top_k(clean_logits, noisy_logits, noise_stddev, top_logits)).sum(0)
+        else:
+            load = self._gates_to_load(gates)
+        return gates, load
 
     def forward(self, s, t, x):
         # x: [Batch, Input, Channel]
         # s - seasonality
         # t - trend
         
-        new_x = self.transformer(x) + x
-        new_x = new_x / 2
-        new_x = new_x.permute(0, 2, 1)
-        new_x = self.proj_out(new_x)
-        new_x = new_x.permute(0, 2, 1)
+        # new_x = self.transformer(x) + x
+        # new_x = new_x / 2
+        # new_x = new_x.permute(0, 2, 1)
+        # new_x = self.proj_out(new_x)
+        # new_x = new_x.permute(0, 2, 1)
+        new_x = self.up_proj(x.unsqueeze(-1)) # [bs, input, channel, 4]
+        new_x = self.seasonality_and_trend_decompose(new_x) # [bs, input, channel]
+        gates, load = self.noisy_top_k_gating(new_x, self.training)
+        importance = gates.sum(0)
+        balance_loss = self.cv_squared(importance) + self.cv_squared(load)
+        dispatcher = SparseDispatcher(4, gates)
+        expert_inputs = dispatcher.dispatch((0.1 * x + 0.9 * new_x).unsqueeze(-1))
+        expert_outputs = [
+            self.experts[i](expert_inputs[i])[0] for i in range(len(self.experts))
+        ]
+        output = dispatcher.combine(expert_outputs).squeeze(-1) # [Batch, Input, Channel]
+        new_x = output
+        # --------------------------------------
 
         s = s.permute(0,2,1) # to [Batch, Channel, Input]
         t = t.permute(0,2,1) # to [Batch, Channel, Input]
+        new_x = new_x.permute(0,2,1) # to [Batch, Channel, Input]
         
         # Channel split for channel independence
         B = s.shape[0] # Batch size
@@ -88,6 +198,7 @@ class Network(nn.Module):
         I = s.shape[2] # Input size
         s = torch.reshape(s, (B*C, I)) # [Batch and Channel, Input]
         t = torch.reshape(t, (B*C, I)) # [Batch and Channel, Input]
+        new_x = torch.reshape(new_x, (B*C, I)) # [Batch and Channel, Input]
 
         # Non-linear Stream
         # Patching
@@ -134,9 +245,17 @@ class Network(nn.Module):
         t = self.ln2(t)
 
         t = self.fc7(t)
+        # new_x
+        new_x = self.new_x_fc5(new_x)
+        new_x = self.new_x_avgpool1(new_x)
+        new_x = self.new_x_ln1(new_x)
+        new_x = self.new_x_fc6(new_x)
+        new_x = self.new_x_avgpool2(new_x)
+        new_x = self.new_x_ln2(new_x)
+        new_x = self.new_x_fc7(new_x)
 
         # Streams Concatination
-        x = torch.cat((s, t), dim=1)
+        x = torch.cat((s, t, new_x), dim=1)
         x = self.fc8(x)
 
         # Channel concatination
@@ -144,4 +263,4 @@ class Network(nn.Module):
 
         x = x.permute(0,2,1) # to [Batch, Output, Channel]
 
-        return x + new_x
+        return x, balance_loss

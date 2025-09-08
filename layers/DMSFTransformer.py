@@ -51,11 +51,11 @@ class LocalWindowAttention(nn.Module):
     def __init__(self, d_model, window_size):
         super().__init__()
         self.window_size = window_size
-        self.query = nn.Linear(d_model, 512)
-        self.key = nn.Linear(d_model, 512)
-        self.value = nn.Linear(d_model, 512)
+        self.query = nn.Linear(d_model, d_model)
+        self.key = nn.Linear(d_model, d_model)
+        self.value = nn.Linear(d_model, d_model)
         self.softmax = nn.Softmax(dim=-1)
-        self.restore = nn.Linear(512, d_model)
+        self.restore = nn.Linear(d_model, d_model)
 
     def forward(self, x):
         B, L, C = x.shape

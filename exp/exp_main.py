@@ -155,7 +155,7 @@ class Exp_Main(Exp_Basic):
 
                 # encoder - decoder
                 # temp = time.time() # For computational cost analysis
-                outputs = self.model(batch_x)
+                outputs, balance_loss = self.model(batch_x)
                 # train_time += time.time() - temp # For computational cost analysis
                 f_dim = -1 if self.args.features == 'MS' else 0
                 outputs = outputs[:, -self.args.pred_len:, f_dim:]
@@ -172,6 +172,7 @@ class Exp_Main(Exp_Basic):
                 batch_y = batch_y * self.ratio
 
                 loss = mae_criterion(outputs, batch_y)
+                loss += balance_loss
 
                 # loss = criterion(outputs, batch_y) # For MSE criterion
 
