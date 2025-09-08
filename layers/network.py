@@ -8,8 +8,21 @@ class Network(nn.Module):
     def __init__(self, seq_len, pred_len, patch_len, stride, padding_patch, channel):
         super(Network, self).__init__()
 
-        # Parameters
+        # 防止维度过大占用空间
         self.pred_len = pred_len
+        self.begin_transf = channel > 21
+        if channel > 21:
+            self.down_channel = nn.Sequential(
+                nn.Linear(channel, channel // 2),
+                nn.BatchNorm1d(seq_len),
+                nn.GELU(),
+                nn.Linear(channel // 2, 21),
+                nn.BatchNorm1d(seq_len),
+            )
+            self.up_channel = nn.Sequential(
+                nn.Linear(21, channel)
+            )
+            channel = 21
 
         # Non-linear Stream
         # Patching
@@ -67,10 +80,10 @@ class Network(nn.Module):
         for i in range(1,channel+1):
             if channel % i == 0 and i <= 16:
                 n_heads = i
-        self.transformer = DMSFTransformer(d_model=channel,n_heads=n_heads,seq_len=seq_len)
+        # self.transformer = DMSFTransformer(d_model=channel,n_heads=n_heads,seq_len=seq_len)
         self.proj_out = nn.Linear(seq_len, pred_len)
         patch_size = []
-        for i in range(min(seq_len, 100), 1, -1):
+        for i in range(seq_len//2+1, 1, -1):
             if seq_len % i == 0 and len(patch_size) < 4:
                 patch_size.append(i)
         assert (len(patch_size) == 4)
@@ -174,6 +187,8 @@ class Network(nn.Module):
         # new_x = new_x.permute(0, 2, 1)
         # new_x = self.proj_out(new_x)
         # new_x = new_x.permute(0, 2, 1)
+        if self.begin_transf:
+            x = self.down_channel(x)
         new_x = self.up_proj(x.unsqueeze(-1)) # [bs, input, channel, 4]
         new_x = self.seasonality_and_trend_decompose(new_x) # [bs, input, channel]
         gates, load = self.noisy_top_k_gating(new_x, self.training)
@@ -185,7 +200,7 @@ class Network(nn.Module):
             self.experts[i](expert_inputs[i])[0] for i in range(len(self.experts))
         ]
         output = dispatcher.combine(expert_outputs).squeeze(-1) # [Batch, Input, Channel]
-        new_x = output
+        new_x = self.up_channel(output) if self.begin_transf else output
         # --------------------------------------
 
         s = s.permute(0,2,1) # to [Batch, Channel, Input]
