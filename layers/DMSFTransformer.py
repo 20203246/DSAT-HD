@@ -21,9 +21,9 @@ class DynamicMerge(nn.Module):
         self.threshold = nn.Parameter(torch.tensor(- math.log(1 / init_threshold - 1)))
         self.sigmoid = nn.Sigmoid()
     def forward(self, patches):
-        merged = []
         acc = patches[0]
         num = 1
+        merged = [acc / num]
         for p in patches[1:]:
             sim = spectral_similarity(acc, p)
             prob = self.sigmoid(sim)
