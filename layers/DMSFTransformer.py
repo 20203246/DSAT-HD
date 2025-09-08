@@ -18,18 +18,32 @@ import math
 class DynamicMerge(nn.Module):
     def __init__(self, init_threshold=0.7):
         super().__init__()
-        self.threshold = nn.Parameter(torch.tensor(- math.log(1 / init_threshold - 1)))
+        # self.threshold = nn.Parameter(torch.tensor(- math.log(1 / init_threshold - 1)))
         self.sigmoid = nn.Sigmoid()
     def forward(self, patches):
+        with torch.no_grad():
+            last = patches[0]
+            sim_list = [spectral_similarity(last, last).detach().cpu().item()]
+            for p in patches[1:]:
+                sim = spectral_similarity(last, p)
+                last = p
+                sim_list.append(sim.detach().cpu().item())
+            sim_list = sorted(sim_list)
+            p = sim_list[len(sim_list)*9//10]
+        threshold = p
         acc = patches[0]
         num = 1
-        merged = [acc / num]
+        merged = []
         for p in patches[1:]:
             sim = spectral_similarity(acc, p)
-            prob = self.sigmoid(sim)
-            acc = prob * acc + (1 - prob) * p
-            num = prob + (1 - prob) * num
-            merged.append(acc / num)
+            if sim >= threshold:
+                merged.append(acc / num)
+                acc = p
+                num = 1
+            else:
+                acc += p
+                num += 1
+        merged.append(acc / num)
         return merged
 
 # 局部窗口注意力
@@ -156,7 +170,7 @@ class DMSFTransformer(nn.Module):
         super().__init__()
         # 混合注意力层
         self.local_attn = LocalWindowAttention(d_model, window_size)
-        self.global_attn = FrequencySparseAttention(d_model, topk=10)
+        self.global_attn = FrequencySparseAttention(d_model, topk=6)
         self.fusion_gate = nn.Sequential(
             nn.Linear(2*d_model, d_model),
             nn.Sigmoid()
