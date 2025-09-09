@@ -27,6 +27,9 @@ class SparseDispatcher(object):
         # assigns samples to experts whose gate is nonzero
         # expand according to batch index so we can just split by _part_sizes
         inp_exp = inp[self._batch_index].squeeze(1)
+        total_parts = sum(self._part_sizes)
+        if total_parts != inp_exp.shape[0]:
+            self._part_sizes[-1] += inp_exp.shape[0] - total_parts
         return torch.split(inp_exp, self._part_sizes, dim=0)
 
     def combine(self, expert_out, multiply_by_gates=True):
