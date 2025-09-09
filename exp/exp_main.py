@@ -140,6 +140,7 @@ class Exp_Main(Exp_Basic):
 
             self.model.train()
             epoch_time = time.time()
+            total_loader = len(train_loader)
             for i, (batch_x, batch_y, batch_x_mark, batch_y_mark) in enumerate(train_loader):
                 iter_count += 1
                 model_optim.zero_grad()
@@ -178,11 +179,10 @@ class Exp_Main(Exp_Basic):
 
                 train_loss.append(loss.item())
 
-                if (i + 1) % 100 == 0:
-                    print("\titers: {0}, epoch: {1} | loss: {2:.7f}".format(i + 1, epoch + 1, loss.item()))
+                if (i + 1) % 10 == 0:
                     speed = (time.time() - time_now) / iter_count
                     left_time = speed * ((self.args.train_epochs - epoch) * train_steps - i)
-                    print('\tspeed: {:.4f}s/iter; left time: {:.4f}s'.format(speed, left_time))
+                    print("\titers: {0}/{1}, epoch: {2} | loss: {3:.7f} speed: {4:.4f}s/iter; left time: {5:.4f}s".format(i + 1, total_loader, epoch + 1, loss.item(), speed, left_time))
                     iter_count = 0
                     time_now = time.time()
 
