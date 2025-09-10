@@ -287,11 +287,11 @@ class WeightGenerator(nn.Module):
             # self.memory = nn.Parameter(torch.randn(num_nodes, mem_dim), requires_grad=True).to('cpu')
             self.memory = nn.Parameter(torch.randn(num_nodes, mem_dim), requires_grad=True).to('cuda:0')
             self.generator = self.generator = nn.Sequential(*[
-                nn.Linear(mem_dim, 128),
-                nn.Tanh(),
-                nn.Linear(128, 128),
-                nn.Tanh(),
-                nn.Linear(128, 100)
+                nn.Linear(mem_dim, 64),
+                nn.GELU(),
+                nn.Linear(64, 64),
+                nn.GELU(),
+                nn.Linear(64, 100)
             ])
 
             self.mem_dim = 10

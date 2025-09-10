@@ -132,11 +132,12 @@ class Exp_Main(Exp_Basic):
         #     print(f'Updating learning rate to {lr:.7f}')
         #     return lr
 
-        # train_times = [] # For computational cost analysis
+        train_times = [] # For computational cost analysis
+        overtime = time.time()
         for epoch in range(self.args.train_epochs):
             iter_count = 0
             train_loss = []
-            # train_time = 0 # For computational cost analysis
+            train_time = 0 # For computational cost analysis
 
             self.model.train()
             epoch_time = time.time()
@@ -155,9 +156,10 @@ class Exp_Main(Exp_Basic):
                 dec_inp = torch.cat([batch_y[:, :self.args.label_len, :], dec_inp], dim=1).float().to(self.device)
 
                 # encoder - decoder
-                # temp = time.time() # For computational cost analysis
+                temp = time.time() # For computational cost analysis
+#                 with torch.autocast(device_type='cuda', dtype=torch.float16):
                 outputs, balance_loss = self.model(batch_x)
-                # train_time += time.time() - temp # For computational cost analysis
+                train_time += time.time() - temp # For computational cost analysis
                 f_dim = -1 if self.args.features == 'MS' else 0
                 outputs = outputs[:, -self.args.pred_len:, f_dim:]
                 batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
@@ -189,18 +191,20 @@ class Exp_Main(Exp_Basic):
                 loss.backward()
                 model_optim.step()
 
-            # train_times.append(train_time/len(train_loader)) # For computational cost analysis
+            train_times.append(train_time/len(train_loader)) # For computational cost analysis
             print("Epoch: {} cost time: {}".format(epoch + 1, time.time() - epoch_time))
             train_loss = np.average(train_loss)
             # vali_loss = self.vali(vali_data, vali_loader, criterion) # For MSE criterion
             # test_loss = self.vali(test_data, test_loader, criterion) # For MSE criterion
             vali_loss = self.vali(vali_data, vali_loader, mae_criterion, is_test=False)
-            test_loss = self.vali(test_data, test_loader, mse_criterion)
-
+            test_loss = self.vali(test_data, test_loader, mse_criterion) if epoch % 3 == 0 else -1.0
+            passtime = time.time() - overtime
             print("Epoch: {0}, Steps: {1} | Train Loss: {2:.7f} Vali Loss: {3:.7f} Test Loss: {4:.7f}".format(
                 epoch + 1, train_steps, train_loss, vali_loss, test_loss))
             early_stopping(vali_loss, self.model, path)
-
+            if passtime + 300 >= 4 * 60 * 60:
+                print('Overtime Stop')
+                break
             if early_stopping.early_stop:
                 print("Early stopping")
                 break
@@ -211,7 +215,7 @@ class Exp_Main(Exp_Basic):
             # print('Alpha:', self.model.decomp.ma.alpha) # Print the learned alpha
             # print('Beta:', self.model.decomp.ma.beta)   # Print the learned beta
 
-        # print("Training time: {}".format(np.sum(train_times)/len(train_times))) # For computational cost analysis
+        print("Training time: {}".format(np.sum(train_times)/len(train_times))) # For computational cost analysis
         best_model_path = path + '/' + 'checkpoint.pth'
         self.model.load_state_dict(torch.load(best_model_path))
         os.remove(best_model_path)
@@ -231,7 +235,7 @@ class Exp_Main(Exp_Basic):
         if not os.path.exists(folder_path):
             os.makedirs(folder_path)
 
-        # test_time = 0 # For computational cost analysis
+        test_time = 0 # For computational cost analysis
         self.model.eval()
         with torch.no_grad():
             for i, (batch_x, batch_y, batch_x_mark, batch_y_mark) in enumerate(test_loader):
@@ -245,9 +249,9 @@ class Exp_Main(Exp_Basic):
                 dec_inp = torch.zeros_like(batch_y[:, -self.args.pred_len:, :]).float()
                 dec_inp = torch.cat([batch_y[:, :self.args.label_len, :], dec_inp], dim=1).float().to(self.device)
                 # encoder - decoder
-                # temp = time.time() # For computational cost analysis
+                temp = time.time() # For computational cost analysis
                 outputs, _ = self.model(batch_x)
-                # test_time += time.time() - temp # For computational cost analysis
+                test_time += time.time() - temp # For computational cost analysis
 
                 f_dim = -1 if self.args.features == 'MS' else 0
                 outputs = outputs[:, -self.args.pred_len:, f_dim:]
@@ -261,13 +265,13 @@ class Exp_Main(Exp_Basic):
                 preds.append(pred)
                 trues.append(true)
 
-                if i % 20 == 0:
+                if i % 10 == 0:
                     input = batch_x.detach().cpu().numpy()
                     gt = np.concatenate((input[0, :, -1], true[0, :, -1]), axis=0)
                     pd = np.concatenate((input[0, :, -1], pred[0, :, -1]), axis=0)
                     visual(gt, pd, os.path.join(folder_path, str(i) + '.pdf'))
             
-        # print("Inference time: {}".format(test_time/len(test_loader))) # For computational cost analysis
+        print("Inference time: {}".format(test_time/len(test_loader))) # For computational cost analysis
         preds = np.array(preds)
         trues = np.array(trues)
         # preds = np.concatenate(preds, axis=0) # without the "drop-last" trick

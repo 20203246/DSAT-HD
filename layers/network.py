@@ -41,8 +41,9 @@ class Network(nn.Module):
         self.bn1 = nn.BatchNorm1d(self.patch_num)
         
         # CNN Depthwise
-        self.conv1 = nn.Conv1d(self.patch_num, self.patch_num,
-                               patch_len, patch_len, groups=self.patch_num)
+#         self.conv1 = nn.Conv1d(self.patch_num, self.patch_num,
+#                                patch_len, patch_len, groups=self.patch_num)
+        self.conv1 = nn.Linear(self.dim, patch_len)
         self.gelu2 = nn.GELU()
         self.bn2 = nn.BatchNorm1d(self.patch_num)
 
@@ -51,6 +52,7 @@ class Network(nn.Module):
 
         # CNN Pointwise
         self.conv2 = nn.Conv1d(self.patch_num, self.patch_num, 1, 1)
+#         self.conv2 = nn.Linear(patch_len, patch_len)
         self.gelu3 = nn.GELU()
         self.bn3 = nn.BatchNorm1d(self.patch_num)
 
@@ -62,12 +64,10 @@ class Network(nn.Module):
 
         # Linear Stream
         # MLP
-        self.fc5 = nn.Linear(seq_len, pred_len * 4)
-        self.avgpool1 = nn.AvgPool1d(kernel_size=2)
+        self.fc5 = nn.Linear(seq_len, pred_len * 2)
         self.ln1 = nn.LayerNorm(pred_len * 2)
 
-        self.fc6 = nn.Linear(pred_len * 2, pred_len)
-        self.avgpool2 = nn.AvgPool1d(kernel_size=2)
+        self.fc6 = nn.Linear(pred_len * 2, pred_len // 2)
         self.ln2 = nn.LayerNorm(pred_len // 2)
 
         self.fc7 = nn.Linear(pred_len // 2, pred_len)
@@ -83,14 +83,14 @@ class Network(nn.Module):
         # self.transformer = DMSFTransformer(d_model=channel,n_heads=n_heads,seq_len=seq_len)
         self.proj_out = nn.Linear(seq_len, pred_len)
         patch_size = []
-        for i in range(seq_len//2+1, 1, -1):
+        for i in range(seq_len-1, 0, -1):
             if seq_len % i == 0 and len(patch_size) < 4:
                 patch_size.append(i)
         assert (len(patch_size) == 4)
         self.experts = nn.ModuleList()
         for patch in patch_size:
             patch_nums = int(seq_len / patch)
-            self.experts.append(Transformer_Layer(device='cuda', d_model=1, d_ff=32,
+            self.experts.append(Transformer_Layer(device='cuda', d_model=1, d_ff=2,
                                       dynamic=False, num_nodes=channel, patch_nums=patch_nums,
                                       patch_size=patch, factorized=True, layer_number=1, batch_norm=False))
         self.up_proj = nn.Linear(1, 4)
@@ -102,16 +102,8 @@ class Network(nn.Module):
         self.softplus = nn.Softplus()
         self.softmax = nn.Softmax(1)
         #=================new_x===================
-        self.new_x_fc5 = nn.Linear(seq_len, pred_len * 4)
-        self.new_x_avgpool1 = nn.AvgPool1d(kernel_size=2)
-        self.new_x_ln1 = nn.LayerNorm(pred_len * 2)
-
-        self.new_x_fc6 = nn.Linear(pred_len * 2, pred_len)
-        self.new_x_avgpool2 = nn.AvgPool1d(kernel_size=2)
-        self.new_x_ln2 = nn.LayerNorm(pred_len // 2)
-
-        self.new_x_fc7 = nn.Linear(pred_len // 2, pred_len)
-
+        self.new_x_fc = nn.Linear(seq_len, pred_len)
+        
         self.k = 4
         
     def cv_squared(self, x):
@@ -198,6 +190,7 @@ class Network(nn.Module):
         expert_inputs = dispatcher.dispatch((0.1 * x + 0.9 * new_x).unsqueeze(-1))
         expert_outputs = [
             self.experts[i](expert_inputs[i])[0] for i in range(len(self.experts))
+#             expert_inputs[i] for i in range(4)
         ]
         output = dispatcher.combine(expert_outputs).squeeze(-1) # [Batch, Input, Channel]
         new_x = self.up_channel(output) if self.begin_transf else output
@@ -252,22 +245,15 @@ class Network(nn.Module):
         # Linear Stream
         # MLP
         t = self.fc5(t)
-        t = self.avgpool1(t)
         t = self.ln1(t)
 
         t = self.fc6(t)
-        t = self.avgpool2(t)
         t = self.ln2(t)
 
         t = self.fc7(t)
         # new_x
-        new_x = self.new_x_fc5(new_x)
-        new_x = self.new_x_avgpool1(new_x)
-        new_x = self.new_x_ln1(new_x)
-        new_x = self.new_x_fc6(new_x)
-        new_x = self.new_x_avgpool2(new_x)
-        new_x = self.new_x_ln2(new_x)
-        new_x = self.new_x_fc7(new_x)
+        
+        new_x = self.new_x_fc(new_x)
 
         # Streams Concatination
         x = torch.cat((s, t, new_x), dim=1)

@@ -53,14 +53,21 @@ class SparseDispatcher(object):
 class MLP(nn.Module):
     def __init__(self, input_size, output_size):
         super(MLP, self).__init__()
-        self.fc = nn.Conv2d(in_channels=input_size,
-                             out_channels=output_size,
-                             kernel_size=(1, 1),
-                             bias=True)
+#         self.fc = nn.Conv2d(in_channels=input_size,
+#                              out_channels=output_size,
+#                              kernel_size=(1, 1),
+#                              bias=True)
+        self.fc = nn.Sequential(
+            nn.Linear(input_size, output_size),
+            nn.LayerNorm(output_size)
+        )
 
     def forward(self, x):
-        out = self.fc(x)
-        return out
+#         out = self.fc(x)
+        sp = x.shape
+        sp[-1], sp[-2] = sp[-2], sp[-1]
+        out = self.fc(x.permute(sp))
+        return out.permute(x.shape)
 
 
 
