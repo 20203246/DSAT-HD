@@ -27,6 +27,14 @@
             "program": "run.py",
             "console": "integratedTerminal",
             "args": "--is_training 1 --root_path ./dataset/ --data_path traffic.csv --model_id traffic_96_ema --model xPatch --data custom --features M --seq_len 720 --pred_len 96 --enc_in 862 --des 'Exp' --itr 1 --batch_size 46 --learning_rate 0.005 --lradj 'sigmoid' --ma_type ema --alpha 0.3 --beta 0.3"
+        },
+        {
+            "name": "Python xPatch Run weather",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "run.py",
+            "console": "integratedTerminal",
+            "args": "--is_training 1 --root_path ./dataset/ --data_path weather.csv --model_id weather_96_ema --model xPatch --data custom --features M --seq_len 512 --pred_len 96 --enc_in 21 --des Exp --itr 1 --batch_size 1024 --learning_rate 0.000015 --lradj sigmoid --ma_type ema --alpha 0.3 --beta 0.3"
         }
     ]
 }

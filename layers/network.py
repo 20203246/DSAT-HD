@@ -10,19 +10,19 @@ class Network(nn.Module):
 
         # 防止维度过大占用空间
         self.pred_len = pred_len
-        self.begin_transf = channel > 21
-        if channel > 21:
+        self.begin_transf = channel > 7
+        if channel > 7:
             self.down_channel = nn.Sequential(
                 nn.Linear(channel, channel // 2),
                 nn.BatchNorm1d(seq_len),
                 nn.GELU(),
-                nn.Linear(channel // 2, 21),
+                nn.Linear(channel // 2, 7),
                 nn.BatchNorm1d(seq_len),
             )
             self.up_channel = nn.Sequential(
-                nn.Linear(21, channel)
+                nn.Linear(7, channel)
             )
-            channel = 21
+            channel = 7
 
         # Non-linear Stream
         # Patching

@@ -113,7 +113,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 1024 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.00001 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
