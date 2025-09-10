@@ -37,7 +37,9 @@ do
     --ma_type $ma_type \
     --alpha $alpha \
     --beta $beta > logs/$ma_type/$model_name'_ETTh1_'$seq_len'_'$pred_len.log
-
+done
+for pred_len in 96 192 336 720
+do
   python -u run.py \
     --is_training 1 \
     --root_path ./dataset/ \
@@ -57,7 +59,9 @@ do
     --ma_type $ma_type \
     --alpha $alpha \
     --beta $beta > logs/$ma_type/$model_name'_ETTh2_'$seq_len'_'$pred_len.log
-
+done
+for pred_len in 96 192 336 720
+do
   python -u run.py \
     --is_training 1 \
     --root_path ./dataset/ \
@@ -77,7 +81,9 @@ do
     --ma_type $ma_type \
     --alpha $alpha \
     --beta $beta > logs/$ma_type/$model_name'_ETTm1_'$seq_len'_'$pred_len.log
-
+done
+for pred_len in 96 192 336 720
+do
   python -u run.py \
     --is_training 1 \
     --root_path ./dataset/ \
@@ -97,7 +103,9 @@ do
     --ma_type $ma_type \
     --alpha $alpha \
     --beta $beta > logs/$ma_type/$model_name'_ETTm2_'$seq_len'_'$pred_len.log
-
+done
+for pred_len in 96 192 336 720
+do
   python -u run.py \
     --is_training 1 \
     --root_path ./dataset/ \
@@ -117,7 +125,9 @@ do
     --ma_type $ma_type \
     --alpha $alpha \
     --beta $beta > logs/$ma_type/$model_name'_weather_'$seq_len'_'$pred_len.log
-
+done
+for pred_len in 96 192 336 720
+do
   python -u run.py \
     --is_training 1 \
     --root_path ./dataset/ \
@@ -137,7 +147,9 @@ do
     --ma_type $ma_type \
     --alpha $alpha \
     --beta $beta > logs/$ma_type/$model_name'_traffic_'$seq_len'_'$pred_len.log 
-
+done
+for pred_len in 96 192 336 720
+do
   python -u run.py \
     --is_training 1 \
     --root_path ./dataset/ \
@@ -157,7 +169,9 @@ do
     --ma_type $ma_type \
     --alpha $alpha \
     --beta $beta > logs/$ma_type/$model_name'_electricity_'$seq_len'_'$pred_len.log
-
+done
+for pred_len in 96 192 336 720
+do
   python -u run.py \
     --is_training 1 \
     --root_path ./dataset/ \
@@ -177,7 +191,9 @@ do
     --ma_type $ma_type \
     --alpha $alpha \
     --beta $beta > logs/$ma_type/$model_name'_exchange_'$seq_len'_'$pred_len.log
-
+done
+for pred_len in 96 192 336 720
+do
   python -u run.py \
     --is_training 1 \
     --root_path ./dataset/ \
