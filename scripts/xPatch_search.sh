@@ -1,6 +1,10 @@
 ma_type=ema
 alpha=0.3
 beta=0.3
+model_name=xPatch
+seq_len=336
+# seq_len=512
+# seq_len=720
 
 if [ ! -d "./logs" ]; then
     mkdir ./logs
@@ -9,11 +13,6 @@ fi
 if [ ! -d "./logs/"$ma_type ]; then
     mkdir ./logs/$ma_type
 fi
-
-model_name=xPatch
-seq_len=336
-# seq_len=512
-# seq_len=720
 
 for model_name in xPatch
 do
@@ -33,7 +32,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 2048 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.0005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -53,7 +52,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 2048 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.0005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -73,7 +72,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 2048 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.0005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -93,7 +92,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 2048 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.0005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -113,7 +112,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 1024 \
-    --learning_rate 0.00001 \
+    --learning_rate 0.0005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -133,7 +132,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 46 \
-    --learning_rate 0.005 \
+    --learning_rate 0.0005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -153,7 +152,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 128 \
-    --learning_rate 0.000015 \
+    --learning_rate 0.0005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \

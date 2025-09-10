@@ -83,7 +83,7 @@ class Network(nn.Module):
         # self.transformer = DMSFTransformer(d_model=channel,n_heads=n_heads,seq_len=seq_len)
         self.proj_out = nn.Linear(seq_len, pred_len)
         patch_size = []
-        for i in range(seq_len-1, 0, -1):
+        for i in range(seq_len, 0, -1):
             if seq_len % i == 0 and len(patch_size) < 4:
                 patch_size.append(i)
         assert (len(patch_size) == 4)
