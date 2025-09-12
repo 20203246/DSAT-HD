@@ -59,10 +59,10 @@ class Transformer_Layer(nn.Module):
         ##FFN
         self.d_ff = d_ff
         self.dropout = nn.Dropout(0.1)
-        self.ff = nn.Sequential(nn.Linear(self.d_model, self.d_ff, bias=True),
+        self.ff = nn.Sequential(nn.Linear(self.d_model, self.d_ff, bias=False),
                                 nn.GELU(),
                                 nn.Dropout(0.2),
-                                nn.Linear(self.d_ff, self.d_model, bias=True))
+                                nn.Linear(self.d_ff, self.d_model, bias=False))
 
     def forward(self, x):
 
@@ -287,11 +287,11 @@ class WeightGenerator(nn.Module):
             # self.memory = nn.Parameter(torch.randn(num_nodes, mem_dim), requires_grad=True).to('cpu')
             self.memory = nn.Parameter(torch.randn(num_nodes, mem_dim), requires_grad=True).to('cuda:0')
             self.generator = self.generator = nn.Sequential(*[
-                nn.Linear(mem_dim, 64),
+                nn.Linear(mem_dim, 128),
                 nn.GELU(),
-                nn.Linear(64, 64),
+                nn.Linear(128, 128),
                 nn.GELU(),
-                nn.Linear(64, 100)
+                nn.Linear(128, 100)
             ])
 
             self.mem_dim = 10

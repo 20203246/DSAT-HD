@@ -95,6 +95,11 @@ class Exp_Main(Exp_Basic):
         return total_loss
 
     def train(self, setting):
+        assume = False
+#         assume = True
+        if assume:
+            print('loading model')
+            self.model.load_state_dict(torch.load(os.path.join('./checkpoints/' + setting, 'checkpoint.pth')))
         train_data, train_loader = self._get_data(flag='train')
         vali_data, vali_loader = self._get_data(flag='val')
         test_data, test_loader = self._get_data(flag='test')
@@ -197,12 +202,12 @@ class Exp_Main(Exp_Basic):
             # vali_loss = self.vali(vali_data, vali_loader, criterion) # For MSE criterion
             # test_loss = self.vali(test_data, test_loader, criterion) # For MSE criterion
             vali_loss = self.vali(vali_data, vali_loader, mae_criterion, is_test=False)
-            test_loss = self.vali(test_data, test_loader, mse_criterion) if epoch % 3 == 0 else -1.0
+            test_loss = self.vali(test_data, test_loader, mse_criterion) if epoch % 1 == 0 else -1.0
             passtime = time.time() - overtime
             print("Epoch: {0}, Steps: {1} | Train Loss: {2:.7f} Vali Loss: {3:.7f} Test Loss: {4:.7f}".format(
                 epoch + 1, train_steps, train_loss, vali_loss, test_loss))
             early_stopping(vali_loss, self.model, path)
-            if passtime + 300 >= 4 * 60 * 60:
+            if passtime + 900 >= 4 * 60 * 60:
                 print('Overtime Stop')
                 break
             if early_stopping.early_stop:

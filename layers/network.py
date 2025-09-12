@@ -64,11 +64,13 @@ class Network(nn.Module):
 
         # Linear Stream
         # MLP
-        self.fc5 = nn.Linear(seq_len, pred_len * 2)
-        self.ln1 = nn.LayerNorm(pred_len * 2)
+        self.fc5 = nn.Linear(seq_len, pred_len * 4)
+        self.avgpool1 = nn.AvgPool1d(kernel_size=2)
+        self.ln1 = nn.ReLU()
 
-        self.fc6 = nn.Linear(pred_len * 2, pred_len // 2)
-        self.ln2 = nn.LayerNorm(pred_len // 2)
+        self.fc6 = nn.Linear(pred_len * 2, pred_len)
+        self.avgpool2 = nn.AvgPool1d(kernel_size=2)
+        self.ln2 = nn.ReLU()
 
         self.fc7 = nn.Linear(pred_len // 2, pred_len)
 
@@ -83,14 +85,14 @@ class Network(nn.Module):
         # self.transformer = DMSFTransformer(d_model=channel,n_heads=n_heads,seq_len=seq_len)
         self.proj_out = nn.Linear(seq_len, pred_len)
         patch_size = []
-        for i in range(seq_len, 0, -1):
+        for i in range(seq_len-1, 0, -1):
             if seq_len % i == 0 and len(patch_size) < 4:
                 patch_size.append(i)
         assert (len(patch_size) == 4)
         self.experts = nn.ModuleList()
         for patch in patch_size:
             patch_nums = int(seq_len / patch)
-            self.experts.append(Transformer_Layer(device='cuda', d_model=1, d_ff=2,
+            self.experts.append(Transformer_Layer(device='cuda', d_model=1, d_ff=8,
                                       dynamic=False, num_nodes=channel, patch_nums=patch_nums,
                                       patch_size=patch, factorized=True, layer_number=1, batch_norm=False))
         self.up_proj = nn.Linear(1, 4)
@@ -102,7 +104,15 @@ class Network(nn.Module):
         self.softplus = nn.Softplus()
         self.softmax = nn.Softmax(1)
         #=================new_x===================
-        self.new_x_fc = nn.Linear(seq_len, pred_len)
+        self.new_x_fc = nn.Sequential(
+            nn.Linear(seq_len, pred_len * 4),
+            nn.AvgPool1d(kernel_size=2),
+            nn.LayerNorm(pred_len * 2),
+            nn.Linear(pred_len * 2, pred_len),
+            nn.AvgPool1d(kernel_size=2),
+            nn.LayerNorm(pred_len // 2),
+            nn.Linear(pred_len // 2, pred_len)
+        )
         
         self.k = 4
         
@@ -245,14 +255,15 @@ class Network(nn.Module):
         # Linear Stream
         # MLP
         t = self.fc5(t)
+        t = self.avgpool1(t)
         t = self.ln1(t)
 
         t = self.fc6(t)
+        t = self.avgpool2(t)
         t = self.ln2(t)
 
         t = self.fc7(t)
         # new_x
-        
         new_x = self.new_x_fc(new_x)
 
         # Streams Concatination
