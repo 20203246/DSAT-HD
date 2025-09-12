@@ -32,7 +32,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 2048 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.00005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -54,7 +54,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 2048 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.00005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -76,7 +76,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 2048 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.00005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -98,7 +98,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 2048 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.00005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -120,7 +120,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 1024 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.00005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -142,7 +142,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 46 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.00003 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -164,7 +164,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 128 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.00005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -186,7 +186,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 32 \
-    --learning_rate 0.0001 \
+    --learning_rate 0.00005 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
@@ -208,7 +208,7 @@ do
     --des 'Exp' \
     --itr 1 \
     --batch_size 256 \
-    --learning_rate 0.001 \
+    --learning_rate 0.00002 \
     --lradj 'sigmoid'\
     --ma_type $ma_type \
     --alpha $alpha \
