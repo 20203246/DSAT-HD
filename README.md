@@ -2,7 +2,7 @@
 [![Python](https://img.shields.io/badge/Python-3.8%2B-blue)](https://www.python.org/) [![PyTorch](https://img.shields.io/badge/PyTorch-2.4.1-blue)](https://pytorch.org/)
 
 ## Introduce
-**DSAT-HD**, which introduces . 
+**DSAT-HD**, which introduces a novel and comprehensive framework for multivariate time series forecasting. It is specifically designed to overcome the limitations of existing Transformer-based models by effectively capturing complex multi-scale temporal patterns and dynamic interactions between seasonal and trend components within non-stationary sequences. 
 
 If you find this project helpful, please don't forget to give it a ⭐ Star to show your support. Thank you!
 
