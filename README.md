@@ -17,7 +17,7 @@ The architecture of the DSAT-HD model, which explores the latent features of seq
 
 1. Requirement
 
-Given a python environment (note: the torch vision is 1.x.x), install the dependencies with the following command:
+Given a python environment, install the dependencies with the following command:
 ```shell
 pip install -r requirment.txt 
 ```
